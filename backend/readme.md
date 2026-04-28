@@ -1,5 +1,5 @@
 Paper Reviewer RAG App
-🚀 Project Setup Guide
+ Project Setup Guide
 1. Create Virtual Environment
 python -m venv venv
 2. Activate Environment
@@ -15,5 +15,5 @@ pip install -r requirements.txt
 pip freeze > requirements.txt
 6. Run Backend Server
 uvicorn app:app --reload
-🌐 API will run at:
+ API will run at:
 http://127.0.0.1:8000
