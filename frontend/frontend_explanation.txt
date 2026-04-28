@@ -1,0 +1,31 @@
+Frontend Structure and Flow Explanation
+--------------------------------------------------------------------------------
+
+The frontend is built with React and Next.js. Its main job is to show the user interface, handle file uploads, display the chat history, and communicate with the backend.
+
+File Structure and Breakdown:
+
+
+1. app/page.tsx (The Main Layout)
+This is the main screen of the application.
+- It holds the main state for the application, specifically the "paperId" (the unique fingerprint of the currently active paper).
+- It splits the screen into two pieces: the Sidebar on the left, and the Chat UI on the right.
+- It passes the "paperId" down to the components that need it.
+
+2. app/components/Sidebar.tsx (The Navigation Menu)
+It holds the upload functionality and will eventually show a list of uploaded papers.
+- Currently, it contains the UploadBox component where users can drag or select files.
+- It acts as the control panel for selecting which document you want to chat with.
+
+3. app/components/UploadBox.tsx (The Uploader)
+It handles taking a file from the user's computer and sending it to the backend.
+- It watches for the user to select a file and click "Provide Document".
+- It sends the file over to the backend's /upload route.
+- Once the backend replies with the unique fingerprint (paper_id), the UploadBox updates the main application state, telling the rest of the app: "We are now talking about this specific paper."
+
+4. app/components/ChatUI.tsx (The Conversation Screen)
+It handles the actual chat interface where the user types questions and reads answers.
+- It keeps track of the current conversation (messages and history).
+- If the active paper changes (if the user clicks a different paper), it automatically clears the screen so you start fresh.
+- When the user types a question and hits Send, it packages the question, the paper's fingerprint, and the chat history, and sends them to the backend's /ask route.
+- It waits for the AI's reply and then updates the screen to show the conversation.

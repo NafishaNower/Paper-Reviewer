@@ -1,0 +1,42 @@
+Backend Structure and Flow Explanation
+---------------------------------------------------------------------
+
+The backend is built with Python and FastAPI. Its main job is to receive PDF files, read them, convert the text into searchable data, and answer questions using AI.
+
+
+Language: Python
+Framework: FastAPI (This is what creates API endpoints).
+AI & Data: LangChain (to connect the logic together), FAISS (to store the vector database), and Groq/LLaMA (the actual AI brain).
+
+File Structure and Breakdown:
+
+
+1. main.py (The Entry Point)
+This is the server that listens for requests from the frontend. This is the main entry point for the backend server.
+- It sets up two main routes: one for uploading files (/upload) and one for asking questions (/ask).
+- When a file is uploaded, it creates a unique fingerprint (hash) of the file. This prevents the same file from being processed twice. It then hands the file over to ingest.py.
+- When a question is asked, it takes the question and the paper's fingerprint, and passes them to qa.py.
+- It handles setting up the FastAPI application, configuring CORS to allow frontend requests
+
+
+2. ingest.py (The Reader)
+It reads the PDF and stores it so the AI can understand it.
+- It opens the PDF and extracts all the text.
+- It chops the text into smaller, manageable paragraphs.
+- It converts these paragraphs into numerical vectors (embeddings) so the computer can quickly search through them based on meaning.
+- It saves these vectors into a local folder called "vectorstore".
+
+
+3. qa.py (The Searcher)
+It finds the right answers to the user's questions.It searches the previously saved vector database for text sections relevant to the user's question,
+and sends those sections (context) along with the chat history to the Language Model.
+- It looks at the user's question and searches the saved "vectorstore" to find the three most relevant paragraphs from the PDF.
+- It combines those relevant paragraphs and the past chat history into a set of instructions (a prompt).
+- It sends this prompt to the AI model (handled in rag.py).
+
+
+4. rag.py (The AI Connector)
+It talks directly to the external AI,LLM model (Groq / LLaMA).
+- It takes the perfectly formatted instructions created by qa.py.
+- It sends them over the internet to the AI model and waits for the answer.
+- It returns the final, human-readable answer back down the chain.
