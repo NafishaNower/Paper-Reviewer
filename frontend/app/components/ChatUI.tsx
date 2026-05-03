@@ -5,24 +5,25 @@ import { useState, useEffect, useRef } from "react"
 export default function ChatUI({ 
   paperId, 
   isSidebarOpen, 
-  setIsSidebarOpen 
+  setIsSidebarOpen,
+  token,
+  username,
+  onLoginClick
 }: { 
   paperId: string,
   isSidebarOpen: boolean,
-  setIsSidebarOpen: (open: boolean) => void
+  setIsSidebarOpen: (open: boolean) => void,
+  token: string | null,
+  username: string | null,
+  onLoginClick: () => void
 }) {
   const [messages, setMessages] = useState<any[]>([])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [history, setHistory] = useState<any[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const [isClient, setIsClient] = useState(false)
 
-  useEffect(() => {
-    setIsClient(true)
-  }, [])
-
-  // Load the chat history from local storage when the user selects a different paper
+  // When user switches papers, load chat history
   useEffect(() => {
     if (!paperId) {
       setMessages([])
@@ -30,28 +31,42 @@ export default function ChatUI({
       return
     }
 
-    const savedChat = localStorage.getItem(`chat_${paperId}`)
-    if (savedChat) {
-      try {
-        const parsed = JSON.parse(savedChat)
-        setMessages(parsed.messages || [])
-        setHistory(parsed.history || [])
-      } catch (e) {
-        setMessages([])
-        setHistory([])
-      }
+    // If logged in, fetch history from the database
+    if (token) {
+      fetchHistoryFromDB(paperId)
     } else {
+      // Guest mode: just clear the screen (no persistence)
       setMessages([])
       setHistory([])
     }
-  }, [paperId])
+  }, [paperId, token])
 
-  // Save chat to local storage whenever messages update
-  useEffect(() => {
-    if (isClient && paperId && messages.length > 0) {
-      localStorage.setItem(`chat_${paperId}`, JSON.stringify({ messages, history }))
+  // Fetch chat history from the backend database
+  async function fetchHistoryFromDB(pid: string) {
+    try {
+      const res = await fetch(`http://127.0.0.1:8000/history/${pid}`, {
+        headers: { "Authorization": `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        const msgs = data.history || []
+        // Convert DB format to display format
+        setMessages(msgs.map((m: any) => ({ role: m.role, text: m.content })))
+        // Convert DB format to LLM history format
+        setHistory(msgs.map((m: any) => ({ 
+          role: m.role === "bot" ? "assistant" : m.role, 
+          content: m.content 
+        })))
+      } else {
+        setMessages([])
+        setHistory([])
+      }
+    } catch (err) {
+      setMessages([])
+      setHistory([])
     }
-  }, [messages, history, paperId, isClient])
+  }
+
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -67,11 +82,16 @@ export default function ChatUI({
     setLoading(true)
 
     try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json"
+      }
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`
+      }
+
       const res = await fetch("http://127.0.0.1:8000/ask", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers,
         body: JSON.stringify({
           question: input,
           paper_id: paperId,
@@ -128,7 +148,36 @@ export default function ChatUI({
             {paperId ? "Ready to answer questions about your manuscript." : "Please upload a paper to begin."}
           </p>
         </div>
+
+        {/* Sign in button in the header (only when not logged in) */}
+        {!token && (
+          <button
+            onClick={onLoginClick}
+            className="absolute right-6 px-4 py-1.5 rounded-lg text-xs font-semibold text-[#1a365d] border border-[#1a365d]/30 hover:bg-[#1a365d] hover:text-white transition-all"
+          >
+            Sign in
+          </button>
+        )}
+
+        {/* Show username badge when logged in */}
+        {token && username && (
+          <div className="absolute right-6 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-100">
+            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-xs font-medium text-emerald-700">{username}</span>
+          </div>
+        )}
       </div>
+
+      {/* Guest mode banner */}
+      {!token && paperId && (
+        <div className="bg-amber-50 border-b border-amber-100 px-6 py-2 flex items-center justify-center gap-2">
+          <svg className="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd"/></svg>
+          <p className="text-xs text-amber-700">
+            Guest mode — your chat will not be saved. 
+            <button onClick={onLoginClick} className="font-semibold underline ml-1 hover:text-amber-900">Sign in</button> to keep your history.
+          </p>
+        </div>
+      )}
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-[#fdfcfb]">

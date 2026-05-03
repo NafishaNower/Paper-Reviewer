@@ -10,6 +10,10 @@ backend/.venv/
 backend/venv/
 backend/vectorstore/
 *.pdf
+backend_explanation.txt
+frontend_explanation.txt
+full_app_explanation.txt
+baceknd/database.db
 
 # OS & Environment
 .DS_Store

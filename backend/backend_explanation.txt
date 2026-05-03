@@ -6,6 +6,7 @@ The backend is built with Python and FastAPI. Its main job is to receive PDF fil
 
 Language: Python
 Framework: FastAPI (This is what creates API endpoints).
+Database: PostgreSQL (Supabase) via SQLAlchemy ORM.
 AI & Data: LangChain (to connect the logic together), FAISS (to store the vector database), and Groq/LLaMA (the actual AI brain).
 
 File Structure and Breakdown:
@@ -13,13 +14,33 @@ File Structure and Breakdown:
 
 1. main.py (The Entry Point)
 This is the server that listens for requests from the frontend. This is the main entry point for the backend server.
-- It sets up two main routes: one for uploading files (/upload) and one for asking questions (/ask).
-- When a file is uploaded, it creates a unique fingerprint (hash) of the file. This prevents the same file from being processed twice. It then hands the file over to ingest.py.
-- When a question is asked, it takes the question and the paper's fingerprint, and passes them to qa.py.
-- It handles setting up the FastAPI application, configuring CORS to allow frontend requests
+- It sets up routes for Authentication (/register, /login), Data (/papers, /history), and Core Logic (/upload, /ask).
+- It handles User sessions and ensures that data (papers and chat history) is saved to the correct account in the database.
+- It initializes the database connection and creates tables automatically on startup.
 
 
-2. ingest.py (The Reader)
+2. auth.py (The Security Guard)
+This file handles everything related to user identity and security.
+- It uses 'bcrypt' to securely hash passwords before they are saved to the database.
+- It handles the creation and verification of JWT (JSON Web Tokens). These are the "digital wristbands" that keep a user logged in.
+- It manages token expiration (set to 1 week).
+
+
+3. database.py (The Connection Manager)
+This file sets up the link between our Python code and the Supabase PostgreSQL database.
+- It reads the connection string from the .env file.
+- It creates the "SessionLocal" factory, which allows us to open and close database connections cleanly for every API request.
+- It provides the 'get_db' dependency used throughout the API.
+
+
+4. models.py (The Architect)
+This file defines the structure (schema) of our database tables.
+- Table 'User': Stores usernames and encrypted passwords.
+- Table 'Paper': Stores a record of every PDF uploaded, linked to the user who uploaded it.
+- Table 'Message': Stores the complete chat history for every paper, allowing users to resume conversations later.
+
+
+5. ingest.py (The Reader)
 It reads the PDF and stores it so the AI can understand it.
 - It opens the PDF and extracts all the text.
 - It chops the text into smaller, manageable paragraphs.
@@ -27,16 +48,22 @@ It reads the PDF and stores it so the AI can understand it.
 - It saves these vectors into a local folder called "vectorstore".
 
 
-3. qa.py (The Searcher)
-It finds the right answers to the user's questions.It searches the previously saved vector database for text sections relevant to the user's question,
-and sends those sections (context) along with the chat history to the Language Model.
-- It looks at the user's question and searches the saved "vectorstore" to find the three most relevant paragraphs from the PDF.
+6. qa.py (The Searcher)
+It finds the right answers to the user's questions. It searches the previously saved vector database for text sections relevant to the user's question, and sends those sections (context) along with the chat history to the Language Model.
+- It looks at the user's question and searches the saved "vectorstore" to find the most relevant paragraphs from the PDF.
 - It combines those relevant paragraphs and the past chat history into a set of instructions (a prompt).
 - It sends this prompt to the AI model (handled in rag.py).
 
 
-4. rag.py (The AI Connector)
-It talks directly to the external AI,LLM model (Groq / LLaMA).
+7. rag.py (The AI Connector)
+It talks directly to the external AI model (Groq / LLaMA).
 - It takes the perfectly formatted instructions created by qa.py.
 - It sends them over the internet to the AI model and waits for the answer.
 - It returns the final, human-readable answer back down the chain.
+
+
+8. .env (The Secret Vault)
+This is a hidden file that stores your sensitive keys.
+- GROQ_API_KEY: Used to talk to the AI brain.
+- DATABASE_URL: The secret connection string for your Supabase database.
+- This file is never shared or pushed to public code repositories for security reasons.

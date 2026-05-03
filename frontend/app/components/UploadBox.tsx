@@ -1,11 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 
-export default function UploadBox({ onUploadSuccess }: { onUploadSuccess: (id: string, name: string) => void }) {
+export default function UploadBox({ onUploadSuccess, token }: { onUploadSuccess: (id: string, name: string) => void, token: string | null }) {
   const [file, setFile] = useState<File | null>(null)
   const [msg, setMsg] = useState("")
   const [loading, setLoading] = useState(false)
+
+  // Reset the upload box when the user changes (login/logout)
+  useEffect(() => {
+    setFile(null)
+    setMsg("")
+  }, [token])
 
   async function uploadFile() {
     if (!file) return
@@ -17,8 +23,14 @@ export default function UploadBox({ onUploadSuccess }: { onUploadSuccess: (id: s
     formData.append("file", file)
 
     try {
+      const headers: Record<string, string> = {}
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`
+      }
+
       const res = await fetch("http://127.0.0.1:8000/upload", {
         method: "POST",
+        headers,
         body: formData,
       })
 
@@ -31,6 +43,8 @@ export default function UploadBox({ onUploadSuccess }: { onUploadSuccess: (id: s
       // Store the returned paper fingerprint ID globally so the ChatUI knows which paper to talk to
       if (data.paper_id) {
         onUploadSuccess(data.paper_id, data.filename || file.name)
+        setFile(null)  // Reset the upload box for the next file
+        setMsg("")
       }
 
     } catch (err) {
