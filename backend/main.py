@@ -23,10 +23,14 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Paper Reviewer API")
 
-# Setup CORS
+# Setup CORS - IMPROVED FOR DEPLOYMENT
+# We read from CORS_ORIGINS env var, or default to *
+raw_origins = os.getenv("CORS_ORIGINS", "*")
+origins = [origin.strip() for origin in raw_origins.split(",")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
