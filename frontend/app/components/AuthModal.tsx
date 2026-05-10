@@ -16,6 +16,8 @@ export default function AuthModal({
   const [loading, setLoading] = useState(false)
   const [successMsg, setSuccessMsg] = useState("")
 
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
@@ -25,7 +27,7 @@ export default function AuthModal({
     const endpoint = isLogin ? "/login" : "/register"
 
     try {
-      const res = await fetch(`http://127.0.0.1:8000${endpoint}`, {
+      const res = await fetch(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password })

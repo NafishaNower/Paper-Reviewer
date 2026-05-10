@@ -22,6 +22,7 @@ export default function ChatUI({
   const [loading, setLoading] = useState(false)
   const [history, setHistory] = useState<any[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   // When user switches papers, load chat history
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function ChatUI({
   // Fetch chat history from the backend database
   async function fetchHistoryFromDB(pid: string) {
     try {
-      const res = await fetch(`http://127.0.0.1:8000/history/${pid}`, {
+      const res = await fetch(`${API_URL}/history/${pid}`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
       if (res.ok) {
@@ -89,7 +90,7 @@ export default function ChatUI({
         headers["Authorization"] = `Bearer ${token}`
       }
 
-      const res = await fetch("http://127.0.0.1:8000/ask", {
+      const res = await fetch(`${API_URL}/ask`, {
         method: "POST",
         headers,
         body: JSON.stringify({

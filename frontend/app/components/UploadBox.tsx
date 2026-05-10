@@ -7,6 +7,8 @@ export default function UploadBox({ onUploadSuccess, token }: { onUploadSuccess:
   const [msg, setMsg] = useState("")
   const [loading, setLoading] = useState(false)
 
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
   // Reset the upload box when the user changes (login/logout)
   useEffect(() => {
     setFile(null)
@@ -28,7 +30,7 @@ export default function UploadBox({ onUploadSuccess, token }: { onUploadSuccess:
         headers["Authorization"] = `Bearer ${token}`
       }
 
-      const res = await fetch("http://127.0.0.1:8000/upload", {
+      const res = await fetch(`${API_URL}/upload`, {
         method: "POST",
         headers,
         body: formData,

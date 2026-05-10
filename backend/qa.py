@@ -1,55 +1,65 @@
 import os
-from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_postgres import PGVector
 from rag import ask_llm
+from dotenv import load_dotenv
 
-# Initialize the exact same embedding model used during the upload process
+load_dotenv()
+
+# Initialize the embedding model
 embeddings = HuggingFaceEmbeddings(
     model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
+CONNECTION_STRING = os.getenv("DATABASE_URL")
+TABLE_NAME = "paper_embeddings"
 
 def ask_question(question, paper_id, history=[]):
     """
-    Searches the vector database for the relevant paper and returns an AI-generated answer.
+    Searches the Supabase pgvector database for chunks matching the paper_id.
     """
-    path = f"vectorstore/{paper_id}"
-
-    # If we don't have a database for this paper, abort
-    if not os.path.exists(path):
-        return "No paper found."
-
-    # Load the vector database from disk
-    db = FAISS.load_local(
-        path,
-        embeddings,
-        allow_dangerous_deserialization=True
+    
+    # Initialize the vector store connection
+    vector_store = PGVector(
+        embeddings=embeddings,
+        collection_name=TABLE_NAME,
+        connection=CONNECTION_STRING,
+        use_jsonb=True,
     )
 
-    # Find the top 3 most relevant text chunks based on the user's question
-    docs = db.similarity_search(question, k=3)
+    # Search for the most relevant chunks, filtering by the specific paper_id
+    # This ensures we only get context from the paper currently being viewed
+    docs = vector_store.similarity_search(
+        question, 
+        k=3, 
+        filter={"paper_id": paper_id}
+    )
 
-    # Combine those chunks into a single text context
+    if not docs:
+        return "I couldn't find any relevant information in this paper. Try uploading it again."
+
+    # Combine chunks into context
     context = "\n\n".join([doc.page_content for doc in docs])
 
-    # Format the past conversation history
+    # Format chat history
     chat_history = "\n".join(
         [f"{m['role']}: {m['content']}" for m in history]
     )
 
-    # Build the final prompt instructing the AI how to answer
+    # Build prompt
     prompt = f"""
-You are a research assistant.
+You are a research assistant. Use the following excerpts from the research paper to answer the user's question.
 
 Chat History:
 {chat_history}
 
-Context:
+Context from Paper:
 {context}
 
-Question:
+User's Question:
 {question}
+
+Answer concisely and professionally based ONLY on the context provided above.
 """
 
-    # Ask the language model and return its response
     return ask_llm(prompt)

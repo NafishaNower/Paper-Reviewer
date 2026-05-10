@@ -7,6 +7,8 @@ import AuthModal from "./components/AuthModal"
 
 export type Paper = { id: string; name: string }
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
 export default function Home() {
   const [paperId, setPaperId] = useState("")
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
@@ -42,7 +44,7 @@ export default function Home() {
   // Fetch papers from the real database (replaces localStorage for logged-in users)
   async function fetchPapersFromDB() {
     try {
-      const res = await fetch("http://127.0.0.1:8000/papers", {
+      const res = await fetch(`${API_URL}/papers`, {
         headers: { "Authorization": `Bearer ${token}` }
       })
       if (res.ok) {
