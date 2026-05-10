@@ -24,7 +24,11 @@ def load_and_process_pdf(file_path, paper_id):
     if not documents:
         return "EMPTY PDF"
 
-    # Optimization: slightly larger chunks for better context
+    # Clean NUL characters from original documents
+    for doc in documents:
+        doc.page_content = doc.page_content.replace("\x00", "")
+
+    # Split into chunks
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=600,
         chunk_overlap=60
@@ -32,7 +36,12 @@ def load_and_process_pdf(file_path, paper_id):
     docs = splitter.split_documents(documents)
 
     for doc in docs:
+        doc.page_content = doc.page_content.replace("\x00", "")
         doc.metadata["paper_id"] = paper_id
+        # Also clean metadata values just in case
+        for key, value in doc.metadata.items():
+            if isinstance(value, str):
+                doc.metadata[key] = value.replace("\x00", "")
 
     vector_store = PGVector(
         embeddings=embeddings,
